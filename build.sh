@@ -25,7 +25,7 @@ TARGET="${ARCH}-apple-macosx13.0"
 rm -rf "$BUILD_DIR"
 mkdir -p "$BUILD_DIR" "$APP_MACOS" "$EXT_MACOS"
 
-echo "Compilando app anfitriona ($TARGET)..."
+echo "Building host app ($TARGET)..."
 swiftc \
     -O \
     -sdk "$SDK_PATH" \
@@ -34,7 +34,7 @@ swiftc \
     "$ROOT_DIR/Sources/HostApp/main.swift" \
     -o "$APP_MACOS/UnquarantineOpen"
 
-echo "Compilando extensión FinderSync ($TARGET)..."
+echo "Building FinderSync extension ($TARGET)..."
 swiftc \
     -O \
     -parse-as-library \
@@ -51,10 +51,10 @@ swiftc \
 cp "$ROOT_DIR/Resources/HostApp-Info.plist" "$APP_CONTENTS/Info.plist"
 cp "$ROOT_DIR/Resources/FinderExt-Info.plist" "$EXT_CONTENTS/Info.plist"
 
-echo "Limpiando atributos extendidos y firmando..."
+echo "Stripping extended attributes and signing..."
 xattr -cr "$STAGING_APP"
 codesign --force --sign - --entitlements "$ROOT_DIR/Resources/FinderExt.entitlements" "$EXT_DIR"
 codesign --force --sign - "$STAGING_APP"
 
 ditto "$STAGING_APP" "$BUILD_DIR/$APP_NAME"
-echo "Build listo en: $BUILD_DIR/$APP_NAME"
+echo "Build complete: $BUILD_DIR/$APP_NAME"
