@@ -25,6 +25,16 @@ private enum L10n {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var handledURL = false
 
+    private static let scriptInterpreters: [String: String] = [
+        "sh": "/bin/sh",
+        "zsh": "/bin/zsh",
+        "bash": "/bin/bash",
+        "fish": "/usr/bin/env fish",
+        "py": "/usr/bin/env python3",
+        "rb": "/usr/bin/env ruby",
+        "pl": "/usr/bin/env perl"
+    ]
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
             if !self.handledURL {
@@ -67,23 +77,116 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
 
             let fileURL = URL(fileURLWithPath: path)
-            let config = NSWorkspace.OpenConfiguration()
-            config.activates = true
-            let semaphore = DispatchSemaphore(value: 0)
-
-            NSWorkspace.shared.open(fileURL, configuration: config) { _, error in
-                if let error = error {
-                    DispatchQueue.main.async {
-                        self.showAlert(
-                            title: L10n.openErrorTitle,
-                            message: "\(fileURL.lastPathComponent): \(error.localizedDescription)"
-                        )
-                    }
-                }
-                semaphore.signal()
+            if isTerminalScript(fileURL) {
+                launchScriptInTerminal(fileURL)
+            } else {
+                openWithWorkspace(fileURL)
             }
-            _ = semaphore.wait(timeout: .now() + 5.0)
         }
+    }
+
+    private func isTerminalScript(_ url: URL) -> Bool {
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory),
+              !isDirectory.boolValue else {
+            return false
+        }
+
+        let ext = url.pathExtension.lowercased()
+        if ext == "command" || Self.scriptInterpreters[ext] != nil {
+            return true
+        }
+
+        // Extensionless text files starting with a shebang (#!)
+        if ext.isEmpty, hasShebang(url) {
+            return true
+        }
+
+        return false
+    }
+
+    private func hasShebang(_ url: URL) -> Bool {
+        guard let handle = try? FileHandle(forReadingFrom: url) else {
+            return false
+        }
+        defer { try? handle.close() }
+        let prefix = (try? handle.read(upToCount: 2)) ?? Data()
+        return prefix == Data([0x23, 0x21]) // "#!"
+    }
+
+    private func ensureExecutable(_ url: URL) {
+        if !FileManager.default.isExecutableFile(atPath: url.path) {
+            _ = runProcess("/bin/chmod", arguments: ["+x", url.path])
+        }
+    }
+
+    private func launchScriptInTerminal(_ url: URL) {
+        let ext = url.pathExtension.lowercased()
+
+        if ext == "command" || hasShebang(url) {
+            ensureExecutable(url)
+            let result = runProcess("/usr/bin/open", arguments: ["-a", "Terminal", url.path])
+            if result.status != 0 {
+                showAlert(
+                    title: L10n.openErrorTitle,
+                    message: "\(url.lastPathComponent): \(result.stderr)"
+                )
+            }
+            return
+        }
+
+        // Script without a #! shebang: wrap in a temporary .command launcher
+        let interpreter = Self.scriptInterpreters[ext] ?? "/bin/zsh"
+        let quotedDir = shellQuote(url.deletingLastPathComponent().path)
+        let quotedFile = shellQuote(url.path)
+        let launcherContent = """
+        #!/bin/zsh
+        cd \(quotedDir) || exit 1
+        \(interpreter) \(quotedFile)
+        """
+
+        let launcherURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("unquarantine-\(UUID().uuidString).command")
+
+        do {
+            try launcherContent.write(to: launcherURL, atomically: true, encoding: .utf8)
+            ensureExecutable(launcherURL)
+            let result = runProcess("/usr/bin/open", arguments: ["-a", "Terminal", launcherURL.path])
+            if result.status != 0 {
+                showAlert(
+                    title: L10n.openErrorTitle,
+                    message: "\(url.lastPathComponent): \(result.stderr)"
+                )
+            }
+        } catch {
+            showAlert(
+                title: L10n.openErrorTitle,
+                message: "\(url.lastPathComponent): \(error.localizedDescription)"
+            )
+        }
+    }
+
+    private func openWithWorkspace(_ fileURL: URL) {
+        let config = NSWorkspace.OpenConfiguration()
+        config.activates = true
+        let semaphore = DispatchSemaphore(value: 0)
+
+        NSWorkspace.shared.open(fileURL, configuration: config) { _, error in
+            if let error = error {
+                DispatchQueue.main.async {
+                    self.showAlert(
+                        title: L10n.openErrorTitle,
+                        message: "\(fileURL.lastPathComponent): \(error.localizedDescription)"
+                    )
+                }
+            }
+            semaphore.signal()
+        }
+        _ = semaphore.wait(timeout: .now() + 5.0)
+    }
+
+    private func shellQuote(_ value: String) -> String {
+        "'" + value.replacingOccurrences(of: "'", with: "'\\''") + "'"
     }
 
     private func runProcess(_ launchPath: String, arguments: [String]) -> (status: Int32, stderr: String) {

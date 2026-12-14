@@ -7,6 +7,7 @@ A lightweight macOS **Finder Sync** extension (`UnquarantineOpen.app`) that adds
 ## Features
 
 - **Top-level Finder context menu item** via `FIFinderSync`.
+- **Script execution in Terminal**: automatically strips quarantine, sets `+x` if needed, and runs `.sh`, `.zsh`, `.bash`, `.fish`, `.py`, `.rb`, `.pl`, `.command`, and shebang (`#!`) scripts in Terminal.
 - **Automatic system language**: adapts between English and Spanish based on macOS preferred language.
 - **Dark & Light Mode icon**: dynamically tints the `lock.open` SF Symbol so it stays crisp in both Dark and Light menus.
 - **Zero background footprint**: the unsandboxed helper app (`LSUIElement`) runs `xattr -cr`, opens the selected item(s), and exits automatically.
