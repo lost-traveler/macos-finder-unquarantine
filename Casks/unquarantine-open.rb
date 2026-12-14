@@ -1,6 +1,6 @@
 cask "unquarantine-open" do
-  version "1.0.0"
-  sha256 :no_check # Reemplazar con el SHA256 de UnquarantineOpen-1.0.0.zip tras publicar el release v1.0.0
+  version "1.0.1"
+  sha256 :no_check # Replace with actual SHA256 after publishing the v1.0.1 GitHub Release
 
   url "https://github.com/lost-traveler/macos-finder-unquarantine/releases/download/v#{version}/UnquarantineOpen-#{version}.zip"
   name "UnquarantineOpen"
