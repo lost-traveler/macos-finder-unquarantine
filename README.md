@@ -1,5 +1,7 @@
 # macos-finder-unquarantine
 
+> Strip macOS quarantine attributes (`xattr -cr`) and launch unsigned apps directly from the Finder context menu.
+
 A lightweight macOS **Finder Sync** extension (`UnquarantineOpen.app`) that adds a **Remove Quarantine & Open** (*Quitar cuarentena y abrir*) entry to Finder's top-level context menu. Selecting one or more unsigned apps or files runs `xattr -cr` and launches them immediately without opening System Settings.
 
 ## Features
